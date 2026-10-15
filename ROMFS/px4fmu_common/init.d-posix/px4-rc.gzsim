@@ -89,6 +89,10 @@ while [ $ATTEMPTS -gt 0 ]; do
 	sleep 1
 done
 
+# Apply world-specific sensor overrides now that the real world is known. This
+# must run for both explicitly configured and auto-attached worlds.
+. px4-rc.ccs_mag
+
 # World is ready, check if custom location is provided
 if [ -n "${PX4_HOME_LAT}" ] || [ -n "${PX4_HOME_LON}" ] || [ -n "${PX4_HOME_ALT}" ]; then
 	# must have all three

@@ -2,6 +2,20 @@ module_name: gz_bridge
 parameters:
 - group: Simulation
   definitions:
+    SIM_GZ_MAG_FRM:
+      description:
+        short: Gazebo magnetometer input convention
+        long: |
+          Select FLU/Tesla only when the Gazebo magnetometer system uses
+          use_earth_frame_ned=false and use_units_gauss=false. Convert that
+          sensor-frame measurement to PX4 FRD/Gauss. The default preserves
+          the existing Harmonic bridge convention for other worlds.
+      type: enum
+      values:
+        0: Legacy Harmonic NED/Gauss
+        1: FLU/Tesla
+      default: 0
+      reboot_required: true
     SIM_GZ_EN_LIDAR:
       description:
         short: Enable laser/lidar sensors in Gazebo bridge

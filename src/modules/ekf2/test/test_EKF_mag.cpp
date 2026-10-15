@@ -105,6 +105,40 @@ TEST_F(EkfMagTest, fusionStartWithReset)
 	EXPECT_NEAR(degrees(mag_incl), mag_incl_wmm_deg, 1e-5f);
 }
 
+TEST_F(EkfMagTest, manualDeclinationSurvivesGnss)
+{
+	parameters *params = _ekf->getParamHandle();
+	params->ekf2_decl_type = GeoDeclinationMask::SAVE_GEO_DECL;
+	params->ekf2_mag_decl = 4.f;
+	params->ekf2_mag_type = static_cast<int32_t>(MagFuseType::HEADING);
+
+	const float true_yaw = M_PI_F / 2.f;
+	const float mag_heading = true_yaw - radians(params->ekf2_mag_decl);
+	const Vector3f mag_data(0.2f * cosf(mag_heading), -0.2f * sinf(mag_heading), 0.4f);
+	_sensor_simulator._mag.setData(mag_data);
+	_sensor_simulator.runSeconds(_init_duration_s);
+	EXPECT_NEAR(_ekf_wrapper.getYawAngle(), true_yaw, radians(1.f));
+
+	// GNSS supplies a WMM value, but the selected manual declination must remain in use.
+	_ekf->set_min_required_gps_health_time(5e6);
+	_ekf_wrapper.enableGpsFusion();
+	_sensor_simulator._gps.setLatitude(34.692120);
+	_sensor_simulator._gps.setLongitude(119.481403);
+	_sensor_simulator.startGps();
+	_sensor_simulator.runSeconds(8);
+
+	EXPECT_TRUE(_ekf_wrapper.isIntendingGpsFusion());
+	EXPECT_NEAR(_ekf_wrapper.getYawAngle(), true_yaw, radians(1.f));
+	const Vector3f mag_earth = _ekf->getMagEarthField();
+	EXPECT_NEAR(atan2f(mag_earth(1), mag_earth(0)), radians(params->ekf2_mag_decl), radians(0.1f));
+	EXPECT_NEAR(mag_earth.norm(), mag_data.norm(), 1e-3f);
+	EXPECT_LT(_ekf->getMagBias().norm(), 1e-3f);
+	float stored_declination = 123.f;
+	EXPECT_FALSE(_ekf->get_mag_decl_deg(stored_declination));
+	EXPECT_FLOAT_EQ(stored_declination, 123.f);
+	EXPECT_FLOAT_EQ(params->ekf2_mag_decl, 4.f);
+}
+
 TEST_F(EkfMagTest, noInitLargeStrength)
 {
 	// GIVEN: a really large magnetic field

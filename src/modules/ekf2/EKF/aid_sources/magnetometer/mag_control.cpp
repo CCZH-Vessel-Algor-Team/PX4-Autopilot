@@ -397,12 +397,21 @@ void Ekf::resetMagStates(const Vector3f &mag, bool reset_heading)
 
 	static constexpr float kMagEarthMinGauss = 0.01f; // minimum difference in mag earth field strength for reset (Gauss)
 
-	// if world magnetic model (inclination, declination, strength) available then use it to reset mag states
-	if (_wmm_earth_field_gauss.longerThan(0.f) && _wmm_earth_field_gauss.isAllFinite()) {
+	// Heading-only manual calibration uses the measured field, not a different WMM magnitude/dip.
+	const bool manual_heading = !(_params.ekf2_decl_type & GeoDeclinationMask::USE_GEO_DECL)
+				    && (_params.ekf2_mag_type == static_cast<int32_t>(MagFuseType::HEADING));
+
+	if (!manual_heading && _wmm_earth_field_gauss.longerThan(0.f) && _wmm_earth_field_gauss.isAllFinite()) {
 		// use expected earth field to reset states
 
 		// mag_I: reset, skipped if negligible change in state
-		const Vector3f mag_I = _wmm_earth_field_gauss;
+		Vector3f mag_I = _wmm_earth_field_gauss;
+
+		if (!(_params.ekf2_decl_type & GeoDeclinationMask::USE_GEO_DECL)) {
+			// Keep WMM strength/inclination, but honor the selected manual direction.
+			mag_I = Dcmf(Eulerf(0.f, 0.f, getMagDeclination() - _wmm_declination_rad)) * mag_I;
+		}
+
 		bool mag_I_reset = false;
 
 		if ((_state.mag_I - mag_I).longerThan(kMagEarthMinGauss)) {
@@ -416,7 +425,7 @@ void Ekf::resetMagStates(const Vector3f &mag, bool reset_heading)
 			if (mag_I_reset) {
 				// mag_B: reset using WMM
 				const Dcmf R_to_body = quatToInverseRotMat(_state.quat_nominal);
-				_state.mag_B = mag - (R_to_body * _wmm_earth_field_gauss);
+				_state.mag_B = mag - (R_to_body * mag_I);
 				resetMagBiasCov();
 			} // otherwise keep existing mag_B state (!mag_I_reset)
 

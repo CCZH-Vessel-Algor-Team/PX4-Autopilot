@@ -1,0 +1,49 @@
+#!/bin/sh
+# CCS open-water magnetometer contract.
+# shellcheck disable=SC2154
+
+# The CCS world's Gazebo magnetometer generates an ENU/Tesla field. PX4's
+# gz_bridge therefore needs the FLU/Tesla contract (SIM_GZ_MAG_FRM=1) and a
+# magnetic declination matching the Gazebo 8 field at the scenario datum.
+#
+# This file is sourced by px4-rc.gzsim *after* the real world has been
+# resolved, because an auto-attached world is discovered later than the
+# airframe script. Selecting on PX4_GZ_WORLD inside the airframe would silently
+# keep the stock NED/Gauss defaults and leave the EKF without a valid heading,
+# which in turn stops localization from publishing the dynamic map->odom chain.
+
+ccs_mag_param_overridden() {
+	env | grep -q "^PX4_PARAM_$1="
+}
+
+ccs_mag_apply() {
+	# Validate explicit overrides first so a rejected configuration never
+	# partially changes parameters. PX4_PARAM_* is already applied by rcS at
+	# this point, so param compare reflects the effective value.
+	for spec in "SIM_GZ_MAG_FRM 1" "EKF2_DECL_TYPE 2" "EKF2_MAG_DECL -6.28"; do
+		name=${spec% *}
+		value=${spec#* }
+		if ccs_mag_param_overridden "$name" && ! param compare "$name" "$value"; then
+			echo "ERROR [init] ccs_open_water_crop requires $name=$value; PX4_PARAM_$name conflicts with the ENU/Tesla magnetometer contract"
+			exit 1
+		fi
+	done
+
+	for spec in "SIM_GZ_MAG_FRM 1" "EKF2_DECL_TYPE 2" "EKF2_MAG_DECL -6.28"; do
+		name=${spec% *}
+		value=${spec#* }
+		ccs_mag_param_overridden "$name" && continue
+
+		# These values are a hard requirement of the world, so a stale saved
+		# parameter (for example a WMM declination written back by an earlier
+		# stock-configuration boot) must not win over the contract.
+		if ! param compare "$name" "$value"; then
+			echo "INFO  [init] ccs_open_water_crop magnetometer contract: $name=$value"
+		fi
+		param set "$name" "$value"
+	done
+}
+
+if [ "${PX4_GZ_WORLD}" = "ccs_open_water_crop" ]; then
+	ccs_mag_apply
+fi

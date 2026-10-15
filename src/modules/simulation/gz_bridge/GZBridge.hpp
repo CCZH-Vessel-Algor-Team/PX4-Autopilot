@@ -197,6 +197,7 @@ private:
 
 	DEFINE_PARAMETERS(
 		(ParamInt<px4::params::SIM_GPS_USED>) _sim_gps_used,
+		(ParamInt<px4::params::SIM_GZ_MAG_FRM>) _sim_gz_mag_frm,
 		(ParamInt<px4::params::SIM_GZ_EN_LIDAR>) _sim_gz_en_lidar,
 		(ParamInt<px4::params::SIM_GZ_EN_FLOW>) _sim_gz_en_flow,
 		(ParamInt<px4::params::SIM_GZ_EN_ASPD>) _sim_gz_en_aspd,

@@ -32,6 +32,7 @@
  ****************************************************************************/
 
 #include "GZBridge.hpp"
+#include "GZMagnetometer.hpp"
 
 #include <uORB/Subscription.hpp>
 
@@ -402,12 +403,11 @@ void GZBridge::magnetometerCallback(const gz::msgs::Magnetometer &msg)
 	report.device_id = id.devid;
 	report.temperature = this->_temperature;
 
-	// FIXME: once we're on jetty or later
-	// The magnetometer plugin publishes in units of gauss and in a weird left handed coordinate system
-	// https://github.com/gazebosim/gz-sim/pull/2460
-	report.x = -msg.field_tesla().y();
-	report.y = -msg.field_tesla().x();
-	report.z = msg.field_tesla().z();
+	const matrix::Vector3f field(msg.field_tesla().x(), msg.field_tesla().y(), msg.field_tesla().z());
+	const matrix::Vector3f field_frd_gauss = gzMagnetometerToFrdGauss(field, _sim_gz_mag_frm.get() == 1);
+	report.x = field_frd_gauss(0);
+	report.y = field_frd_gauss(1);
+	report.z = field_frd_gauss(2);
 
 	_sensor_mag_pub.publish(report);
 }

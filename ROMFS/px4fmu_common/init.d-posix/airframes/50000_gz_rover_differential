@@ -11,6 +11,10 @@ PX4_SIM_MODEL=${PX4_SIM_MODEL:=rover_differential}
 
 param set-default SIM_GZ_EN 1 # Gazebo bridge
 
+# CCS open-water magnetometer overrides live in px4-rc.ccs_mag, which runs once
+# the real Gazebo world is known. Applying them here would miss auto-attached
+# worlds because the world name is discovered after this airframe script runs.
+
 param set-default NAV_ACC_RAD 0.5
 
 # Differential Parameters

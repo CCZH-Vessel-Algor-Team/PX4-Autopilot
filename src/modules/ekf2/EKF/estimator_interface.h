@@ -272,7 +272,10 @@ public:
 	// At the next startup, set param.ekf2_mag_decl to the value saved
 	bool get_mag_decl_deg(float &val) const
 	{
-		if (PX4_ISFINITE(_wmm_declination_rad) && (_params.ekf2_decl_type & GeoDeclinationMask::SAVE_GEO_DECL)) {
+		// Do not replace a manually selected declination with an unused WMM value.
+		if (PX4_ISFINITE(_wmm_declination_rad)
+		    && (_params.ekf2_decl_type & GeoDeclinationMask::USE_GEO_DECL)
+		    && (_params.ekf2_decl_type & GeoDeclinationMask::SAVE_GEO_DECL)) {
 			val = math::degrees(_wmm_declination_rad);
 			return true;
 
