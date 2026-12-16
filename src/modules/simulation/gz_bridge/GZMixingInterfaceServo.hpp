@@ -105,6 +105,9 @@ private:
 		(ParamFloat<px4::params::SIM_GZ_SV_MAXA7>) _servo_max_angle_7,
 		(ParamFloat<px4::params::SIM_GZ_SV_MINA7>) _servo_min_angle_7,
 		(ParamFloat<px4::params::SIM_GZ_SV_MAXA8>) _servo_max_angle_8,
-		(ParamFloat<px4::params::SIM_GZ_SV_MINA8>) _servo_min_angle_8
+		(ParamFloat<px4::params::SIM_GZ_SV_MINA8>) _servo_min_angle_8,
+		(ParamInt<px4::params::SIM_GZ_USV_MODE>) _usv_layout,
+		(ParamFloat<px4::params::SIM_GZ_USV_FWD>) _usv_thrust_max,
+		(ParamFloat<px4::params::SIM_GZ_USV_REV>) _usv_thrust_rev
 	)
 };

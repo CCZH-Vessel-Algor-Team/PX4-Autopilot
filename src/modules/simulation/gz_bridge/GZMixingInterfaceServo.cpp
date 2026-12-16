@@ -105,14 +105,27 @@ GZMixingInterfaceServo::get_servo_angle_min(const size_t index)
 
 bool GZMixingInterfaceServo::init(const std::string &model_name)
 {
+	updateParams();
+	const bool ackermann_pair = _usv_layout.get() == 1;
 
 	for (int i = 0; i < 8; i++) {
 		std::string servo_topic;
 
-		if (i == 0) {
+		if (ackermann_pair) {
+			switch (i) {
+			case 0: servo_topic = "/usv_1/thrusters/left/thrust"; break;
+			case 1: servo_topic = "/usv_1/thrusters/right/thrust"; break;
+			case 2: servo_topic = "/usv_1/thrusters/left/pos"; break;
+			case 3: servo_topic = "/usv_1/thrusters/right/pos"; break;
+			default: servo_topic = "/usv_1/servo_" + std::to_string(i); break;
+			}
+
+		} else if (i == 0) {
 			servo_topic = "/usv_1/thrusters/left/thrust";
+
 		} else if (i == 1) {
 			servo_topic = "/usv_1/thrusters/right/thrust";
+
 		} else {
 			std::string joint_name = "servo_" + std::to_string(i);
 			servo_topic = "/usv_1/" + joint_name;
@@ -142,6 +155,56 @@ bool GZMixingInterfaceServo::updateOutputs(float outputs[MAX_ACTUATORS],
 {
 	bool updated = false;
 	int i = 0;
+
+	if (_usv_layout.get() == 1) {
+		// M10 ackermann parallel layout:
+		//   channel 0 (Motor1) -> equal signed thrust on left/right thrusters
+		//   channel 1 (Servo1) -> equal angle on left/right steering joints
+		if (_mixing_output.isFunctionSet(0) && _servos_pub.size() >= 4) {
+			const double output_range = (double)_mixing_output.maxValue(0) -
+						    (double)_mixing_output.minValue(0);
+
+			if (output_range > 0.0) {
+				double normalized = 2.0 * ((double)outputs[0] -
+							   (double)_mixing_output.minValue(0)) / output_range - 1.0;
+				normalized = math::constrain(normalized, -1.0, 1.0);
+				const double limit = normalized >= 0.0 ?
+						     (double)_usv_thrust_max.get() : (double)_usv_thrust_rev.get();
+				gz::msgs::Double message;
+				message.set_data(normalized * limit);
+				if (_servos_pub[0].Valid()) {
+					_servos_pub[0].Publish(message);
+					updated = true;
+				}
+				if (_servos_pub[1].Valid()) {
+					_servos_pub[1].Publish(message);
+					updated = true;
+				}
+			}
+		}
+
+		if (_mixing_output.isFunctionSet(1) && _servos_pub.size() >= 4) {
+			const double output_range = (double)_mixing_output.maxValue(1) -
+						    (double)_mixing_output.minValue(1);
+
+			if (output_range > 0.0) {
+				const double angle = _angle_min_rad[1] + _angular_range_rad[1] *
+					((double)outputs[1] - (double)_mixing_output.minValue(1)) / output_range;
+				gz::msgs::Double message;
+				message.set_data(angle);
+				if (_servos_pub[2].Valid()) {
+					_servos_pub[2].Publish(message);
+					updated = true;
+				}
+				if (_servos_pub[3].Valid()) {
+					_servos_pub[3].Publish(message);
+					updated = true;
+				}
+			}
+		}
+
+		return updated;
+	}
 
 	for (auto &servo_pub : _servos_pub) {
 		if (_mixing_output.isFunctionSet(i)) {

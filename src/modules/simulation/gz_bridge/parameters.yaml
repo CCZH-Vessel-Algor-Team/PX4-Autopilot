@@ -70,6 +70,38 @@ parameters:
         1: Enabled
       default: 1
       reboot_required: true
+    SIM_GZ_USV_MODE:
+      description:
+        short: USV thruster output layout
+        long: |
+          0 keeps the differential rover mapping (servo channels 0/1 are
+          left/right thruster forces). 1 selects the M10 ackermann mapping:
+          Motor1 channel 0 drives both close thrusters equally and Servo1
+          channel 1 drives both steering joints equally.
+      type: enum
+      values:
+        0: Differential left/right thrusters
+        1: Ackermann parallel steerable thrusters
+      default: 0
+      reboot_required: true
+    SIM_GZ_USV_FWD:
+      description:
+        short: Maximum forward thrust per USV thruster
+      type: float
+      unit: N
+      min: 0
+      max: 50000
+      default: 2350.0
+      reboot_required: true
+    SIM_GZ_USV_REV:
+      description:
+        short: Maximum reverse thrust magnitude per USV thruster
+      type: float
+      unit: N
+      min: 0
+      max: 50000
+      default: 2350.0
+      reboot_required: true
 - group: UAVCAN
   definitions:
     SIM_GZ_EN:
