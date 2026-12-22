@@ -88,8 +88,10 @@ private:
 	std::vector<gz::transport::Node::Publisher> _servos_pub;
 	std::vector<double> _angle_min_rad;
 	std::vector<double> _angular_range_rad;
+	bool _vector_mode{false};
 
 	DEFINE_PARAMETERS(
+		(ParamFloat<px4::params::SIM_GZ_USV_PWR>) _usv_power_max,
 		(ParamFloat<px4::params::SIM_GZ_SV_MAXA1>) _servo_max_angle_1,
 		(ParamFloat<px4::params::SIM_GZ_SV_MINA1>) _servo_min_angle_1,
 		(ParamFloat<px4::params::SIM_GZ_SV_MAXA2>) _servo_max_angle_2,

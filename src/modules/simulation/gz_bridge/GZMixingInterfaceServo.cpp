@@ -32,6 +32,7 @@
  ****************************************************************************/
 
 #include "GZMixingInterfaceServo.hpp"
+#include "GZVectorOutput.hpp"
 
 #include <gz/msgs/double.pb.h>
 
@@ -107,16 +108,25 @@ bool GZMixingInterfaceServo::init(const std::string &model_name)
 {
 	updateParams();
 	const bool ackermann_pair = _usv_layout.get() == 1;
+	_vector_mode = _usv_layout.get() == 2;
 
-	for (int i = 0; i < 8; i++) {
+	for (int i = 0; i < (_vector_mode ? 3 : 8); i++) {
 		std::string servo_topic;
 
-		if (ackermann_pair) {
+		if (_vector_mode) {
+			const std::array<std::string, 3> names{"left/power", "right/power", "steering_angle"};
+			servo_topic = "/" + model_name + "/thrusters/" + names[i];
+
+		} else if (ackermann_pair) {
 			switch (i) {
 			case 0: servo_topic = "/usv_1/thrusters/left/thrust"; break;
+
 			case 1: servo_topic = "/usv_1/thrusters/right/thrust"; break;
+
 			case 2: servo_topic = "/usv_1/thrusters/left/pos"; break;
+
 			case 3: servo_topic = "/usv_1/thrusters/right/pos"; break;
+
 			default: servo_topic = "/usv_1/servo_" + std::to_string(i); break;
 			}
 
@@ -156,6 +166,29 @@ bool GZMixingInterfaceServo::updateOutputs(float outputs[MAX_ACTUATORS],
 	bool updated = false;
 	int i = 0;
 
+	if (_vector_mode) {
+		const auto &armed = _mixing_output.armed();
+		const bool enabled = num_outputs >= 2 && _mixing_output.isMotor(0) &&
+				     _mixing_output.isFunctionSet(1) &&
+				     _mixing_output.outputFunction(1) == OutputFunction::Servo1 &&
+				     armed.armed && !armed.lockdown && !armed.kill && !armed.termination;
+		const auto command = gz_vector_output::convert(
+					     num_outputs >= 1 ? outputs[0] : NAN, _mixing_output.minValue(0), _mixing_output.maxValue(0),
+					     num_outputs >= 2 ? outputs[1] : NAN, _mixing_output.minValue(1), _mixing_output.maxValue(1),
+					     _angle_min_rad[1], _angle_min_rad[1] + _angular_range_rad[1],
+					     (double)_usv_power_max.get() * 0.001, enabled);
+
+		// Publish the complete triplet every mixer update, including neutral when
+		// disarmed/invalid. The model retains its independent input-age watchdog.
+		for (size_t channel = 0; channel < command.size(); ++channel) {
+			gz::msgs::Double message;
+			message.set_data(command[channel]);
+			updated = _servos_pub[channel].Publish(message) || updated;
+		}
+
+		return updated;
+	}
+
 	if (_usv_layout.get() == 1) {
 		// M10 ackermann parallel layout:
 		//   channel 0 (Motor1) -> equal signed thrust on left/right thrusters
@@ -172,10 +205,12 @@ bool GZMixingInterfaceServo::updateOutputs(float outputs[MAX_ACTUATORS],
 						     (double)_usv_thrust_max.get() : (double)_usv_thrust_rev.get();
 				gz::msgs::Double message;
 				message.set_data(normalized * limit);
+
 				if (_servos_pub[0].Valid()) {
 					_servos_pub[0].Publish(message);
 					updated = true;
 				}
+
 				if (_servos_pub[1].Valid()) {
 					_servos_pub[1].Publish(message);
 					updated = true;
@@ -189,13 +224,15 @@ bool GZMixingInterfaceServo::updateOutputs(float outputs[MAX_ACTUATORS],
 
 			if (output_range > 0.0) {
 				const double angle = _angle_min_rad[1] + _angular_range_rad[1] *
-					((double)outputs[1] - (double)_mixing_output.minValue(1)) / output_range;
+						     ((double)outputs[1] - (double)_mixing_output.minValue(1)) / output_range;
 				gz::msgs::Double message;
 				message.set_data(angle);
+
 				if (_servos_pub[2].Valid()) {
 					_servos_pub[2].Publish(message);
 					updated = true;
 				}
+
 				if (_servos_pub[3].Valid()) {
 					_servos_pub[3].Publish(message);
 					updated = true;
@@ -221,7 +258,7 @@ bool GZMixingInterfaceServo::updateOutputs(float outputs[MAX_ACTUATORS],
 				static constexpr double kThrusterMaxCommand = 2350.0;
 
 				double normalized = 2.0 * ((double)outputs[i] - (double)_mixing_output.minValue(i))
-						/ output_range - 1.0;
+						    / output_range - 1.0;
 
 				if (normalized > 1.0) {
 					normalized = 1.0;

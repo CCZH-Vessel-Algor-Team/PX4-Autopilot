@@ -78,11 +78,27 @@ parameters:
           left/right thruster forces). 1 selects the M10 ackermann mapping:
           Motor1 channel 0 drives both close thrusters equally and Servo1
           channel 1 drives both steering joints equally.
+          2 uses the same motor/servo channels but publishes equal forward
+          power in kW and a common steering angle in radians for M5 vector
+          dynamics. Negative throttle produces zero power.
       type: enum
       values:
         0: Differential left/right thrusters
         1: Ackermann parallel steerable thrusters
+        2: Vector forward power and common steering
       default: 0
+      reboot_required: true
+    SIM_GZ_USV_PWR:
+      description:
+        short: Maximum vector power per USV thruster in watts
+        long: |
+          Value is in watts. Only used by SIM_GZ_USV_MODE=2. Positive normalized motor output
+          maps linearly to electrical power; the simulator applies its own
+          X20 power-to-thrust curve. Does not affect real actuator drivers.
+      type: float
+      min: 0
+      max: 20000
+      default: 20000.0
       reboot_required: true
     SIM_GZ_USV_FWD:
       description:

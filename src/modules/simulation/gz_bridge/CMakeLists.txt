@@ -85,6 +85,7 @@ if (gz-transport_FOUND)
 	target_include_directories(modules__simulation__gz_bridge PUBLIC px4_gz_msgs)
 	target_link_libraries(modules__simulation__gz_bridge PUBLIC px4_gz_msgs)
 	px4_add_unit_gtest(SRC test_GZMagnetometer.cpp LINKLIBS mathlib)
+	px4_add_unit_gtest(SRC test_GZVectorOutput.cpp)
 
 	include(ExternalProject)
 	ExternalProject_Add(gz
